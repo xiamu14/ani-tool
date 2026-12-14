@@ -1,0 +1,15 @@
+{
+  "name": "ani-tool",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "ani": "./dist/ani"
+  },
+  "scripts": {
+    "dev": "bun run src/main.ts",
+    "build": "bun build src/main.ts --compile --outfile dist/ani",
+    "setup": "bun run build && ./dist/ani setup --binary dist/ani",
+    "test": "bun test tests"
+  }
+}
