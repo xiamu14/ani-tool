@@ -3,6 +3,7 @@ import { homedir, platform } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { ToolError } from "../shared/errors.ts";
 import type { RuntimePaths } from "../shared/paths.ts";
+import { assertNonHeadedGflowCommand } from "./headless-guard.ts";
 import { loadRoxyConfig, RoxyClient } from "./roxy-client.ts";
 
 export interface GflowProfileRecord {
@@ -20,10 +21,20 @@ export interface CommandRunnerResult {
   readonly stderr: string;
 }
 
-export type CommandRunner = (cmd: readonly string[]) => Promise<CommandRunnerResult>;
+export type CommandRunner = (
+  cmd: readonly string[],
+  env?: Record<string, string | undefined>
+) => Promise<CommandRunnerResult>;
 
-async function defaultCommandRunner(cmd: readonly string[]): Promise<CommandRunnerResult> {
-  const proc = Bun.spawn([...cmd], { stdout: "pipe", stderr: "pipe" });
+async function defaultCommandRunner(
+  cmd: readonly string[],
+  env?: Record<string, string | undefined>
+): Promise<CommandRunnerResult> {
+  const proc = Bun.spawn([...cmd], {
+    stdout: "pipe",
+    stderr: "pipe",
+    env: env ? { ...process.env, ...env } : process.env,
+  });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
@@ -123,8 +134,11 @@ export class GflowAuthManager {
     return JSON.parse(res.stdout.trim()) as Record<string, unknown>;
   }
 
-  private async runGflow(args: readonly string[]): Promise<CommandRunnerResult> {
-    return this.runner([resolveGflowBin(), ...args]);
+  private async runGflow(
+    args: readonly string[],
+    env?: Record<string, string | undefined>
+  ): Promise<CommandRunnerResult> {
+    return this.runner([resolveGflowBin(), ...args], env);
   }
 
   async loginFromRoxy(options: {
@@ -341,7 +355,8 @@ export class GflowAuthManager {
   }
 
   async passthrough(args: readonly string[]): Promise<Record<string, unknown>> {
-    const res = await this.runGflow(args);
+    assertNonHeadedGflowCommand(args);
+    const res = await this.runGflow(args, { GFLOW_CLI_BROWSER_VISIBILITY: "headless" });
     if (res.exitCode !== 0) {
       throw new ToolError(
         "UPSTREAM_ERROR",

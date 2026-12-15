@@ -155,6 +155,22 @@ describe("gflow RoxyBrowser cookie bridge & auth commands", () => {
       )) as Record<string, unknown>;
       expect(creditsRes.ok).toBe(true);
       expect(executed.some((c) => c.includes("credits") && c.includes("user"))).toBe(true);
+
+      const beforeBlockedCount = executed.length;
+      for (const blocked of [
+        ["image", "batch"],
+        ["video", "edit"],
+        ["character", "list"],
+        ["scene", "create"],
+        ["instructions", "list"],
+        ["doctor", "--composer"],
+        ["project", "create", "demo"],
+        ["video", "i2v", "--end-frame", "end.png"],
+        ["image", "t2i", "cat", "--browser-visibility", "headed"],
+      ]) {
+        await expect(handleGflowCommand(runtime, blocked, manager)).rejects.toThrow("Headed Flow UI is disabled");
+      }
+      expect(executed.length).toBe(beforeBlockedCount);
     } finally {
       await runtime.close();
     }
