@@ -61,13 +61,17 @@ export function evaluateCacheWrite(
 
   if (policy.immutableWhen) {
     const fieldVal = readNestedField(responseData, policy.immutableWhen.field);
-    if (typeof fieldVal === "string" && policy.immutableWhen.values.includes(fieldVal)) {
-      return {
-        shouldStore: true,
-        tier: "immutable",
-        immutable: true,
-        expiresAtMs: null,
-      };
+    if (typeof fieldVal === "string") {
+      const lowerVal = fieldVal.toLowerCase();
+      const matched = policy.immutableWhen.values.some((v) => v.toLowerCase() === lowerVal);
+      if (matched) {
+        return {
+          shouldStore: true,
+          tier: "immutable",
+          immutable: true,
+          expiresAtMs: null,
+        };
+      }
     }
   }
 

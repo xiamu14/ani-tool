@@ -106,13 +106,23 @@ export class ConnectorManager {
     const endpointName = capabilityId.slice(dotIdx + 1);
     const connector = this.get(serviceName);
     if (!connector) {
-      throw new ToolError("NOT_FOUND", `Connector "${serviceName}" is not registered`);
+      const available = this.list().map((c) => c.name);
+      throw new ToolError("NOT_FOUND", `Connector "${serviceName}" is not registered`, {
+        hint:
+          available.length > 0
+            ? `Registered connectors: ${available.join(", ")}. Run 'ani connector list' for details.`
+            : "No connectors registered yet. Run 'ani connector register <spec.yaml>'.",
+      });
     }
     const endpoint = connector.endpoints[endpointName];
     if (!endpoint) {
+      const available = Object.keys(connector.endpoints).sort();
       throw new ToolError(
         "NOT_FOUND",
-        `Endpoint "${endpointName}" not found in connector "${serviceName}"`
+        `Endpoint "${endpointName}" not found in connector "${serviceName}"`,
+        {
+          hint: `Available endpoints in "${serviceName}": ${available.join(", ") || "(none)"}. Run 'ani connector describe ${serviceName}' to inspect schemas.`,
+        }
       );
     }
     return executeHttpEndpoint({
