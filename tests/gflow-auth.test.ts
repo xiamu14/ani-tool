@@ -37,8 +37,14 @@ describe("gflow RoxyBrowser cookie bridge & auth commands", () => {
     expect(cfg.limitPerMinute).toBe(60);
 
     const noSchemePath = join(tempRoot, ".env.noscheme");
-    writeFileSync(noSchemePath, 'ROXY_API_URL="127.0.0.1:50000"\nROXY_API_KEY="k2"\n', "utf8");
-    expect(loadRoxyConfig({ envFile: noSchemePath }).apiUrl).toBe("http://127.0.0.1:50000");
+    writeFileSync(
+      noSchemePath,
+      'ROXY_API_URL="127.0.0.1:50000"\nROXY_API_KEY="k2"\nROXY_WINDOW_ID="win-default-1"\n',
+      "utf8"
+    );
+    const noSchemeCfg = loadRoxyConfig({ envFile: noSchemePath });
+    expect(noSchemeCfg.apiUrl).toBe("http://127.0.0.1:50000");
+    expect(noSchemeCfg.defaultWindowId).toBe("win-default-1");
   });
 
   test("RoxyClient resolves active CDP endpoint and opens closed profile when requested", async () => {
@@ -141,6 +147,14 @@ describe("gflow RoxyBrowser cookie bridge & auth commands", () => {
         manager
       )) as Record<string, unknown>;
       expect(logoutRes.loggedOut).toBe("work");
+
+      const creditsRes = (await handleGflowCommand(
+        runtime,
+        ["credits", "user"],
+        manager
+      )) as Record<string, unknown>;
+      expect(creditsRes.ok).toBe(true);
+      expect(executed.some((c) => c.includes("credits") && c.includes("user"))).toBe(true);
     } finally {
       await runtime.close();
     }

@@ -9,11 +9,14 @@ const GFLOW_HELP = {
     "ani gflow auth login --from-file <cookies.json> [--profile default] [--verify] [--no-default]",
     "ani gflow auth switch <profile> [--from roxyChrome ...] [--from-file <cookies.json>]",
     "ani gflow auth use <profile>",
+    "ani gflow auth open [--dir-id <id> | --name <window>] [--workspace-id <id>] [--env-file .env]",
     "ani gflow auth logout [--profile <name>]",
     "ani gflow auth status [--profile <name>]",
     "ani gflow auth list",
     "ani gflow auth export --profile <name> --out <cookies.json>",
     "ani gflow auth roxy-list [--workspace-id <id>] [--env-file .env]",
+    "ani gflow roxy-open [--dir-id <id> | --name <window>] [--workspace-id <id>] [--env-file .env]",
+    "ani gflow <any-gflow-command> [args...] [--sync-roxy]",
   ],
 };
 
@@ -25,14 +28,35 @@ export async function handleGflowCommand(
   const { positionals, flags } = parseCliArgs(argv);
   const group = positionals[0];
 
-  if (!group || group === "help" || boolFlag(flags, "help")) {
+  if (!group || group === "help" || (group === "--help" && argv.length === 1)) {
     return GFLOW_HELP;
   }
 
-  if (group !== "auth") {
-    throw new ToolError("INVALID_INPUT", `Unknown gflow subcommand: ${group}`, {
-      hint: "Currently supported: ani gflow auth <login|switch|use|logout|status|list|export|roxy-list>",
+  if (group === "roxy-open") {
+    return manager.openRoxyWindow({
+      dirId: strFlag(flags, "dir-id"),
+      workspaceId: strFlag(flags, "workspace-id"),
+      name: strFlag(flags, "name"),
+      envFile: strFlag(flags, "env-file"),
     });
+  }
+
+  if (group !== "auth") {
+    const syncRoxy = argv.includes("--sync-roxy");
+    const forwardArgs = argv.filter((token) => token !== "--sync-roxy");
+    if (syncRoxy) {
+      await manager.loginFromRoxy({
+        profile: strFlag(flags, "profile") ?? "default",
+        dirId: strFlag(flags, "dir-id"),
+        workspaceId: strFlag(flags, "workspace-id"),
+        name: strFlag(flags, "name"),
+        openIfClosed: true,
+        setDefault: false,
+        verify: false,
+        envFile: strFlag(flags, "env-file"),
+      });
+    }
+    return manager.passthrough(forwardArgs);
   }
 
   const action = positionals[1];
@@ -110,6 +134,15 @@ export async function handleGflowCommand(
       });
     }
     return manager.switchProfile(targetProfile);
+  }
+
+  if (action === "open") {
+    return manager.openRoxyWindow({
+      dirId: strFlag(flags, "dir-id"),
+      workspaceId: strFlag(flags, "workspace-id"),
+      name: strFlag(flags, "name"),
+      envFile: strFlag(flags, "env-file"),
+    });
   }
 
   if (action === "logout") {

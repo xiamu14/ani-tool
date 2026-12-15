@@ -317,4 +317,41 @@ export class GflowAuthManager {
     }
     return { workspaceCount: workspaces.length, activeCount: active.length, profiles };
   }
+
+  async openRoxyWindow(options?: {
+    dirId?: string;
+    workspaceId?: string;
+    name?: string;
+    envFile?: string;
+  }): Promise<Record<string, unknown>> {
+    const client = this.roxyFactory(options?.envFile);
+    const endpoint = await client.resolveCdpEndpoint({
+      dirId: options?.dirId,
+      workspaceId: options?.workspaceId,
+      name: options?.name,
+      openIfClosed: true,
+    });
+    return {
+      dirId: endpoint.dirId,
+      workspaceId: endpoint.workspaceId,
+      windowName: endpoint.windowName,
+      ws: endpoint.ws,
+      openedNow: endpoint.opened,
+    };
+  }
+
+  async passthrough(args: readonly string[]): Promise<Record<string, unknown>> {
+    const res = await this.runGflow(args);
+    if (res.exitCode !== 0) {
+      throw new ToolError(
+        "UPSTREAM_ERROR",
+        (res.stderr || res.stdout).trim() || `gflow exited with code ${res.exitCode}`
+      );
+    }
+    return {
+      ok: true,
+      command: ["gflow", ...args].join(" "),
+      output: res.stdout.trim(),
+    };
+  }
 }

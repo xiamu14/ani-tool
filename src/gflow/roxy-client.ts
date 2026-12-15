@@ -6,6 +6,7 @@ export interface RoxyConfig {
   readonly apiUrl: string;
   readonly apiKey: string;
   readonly limitPerMinute: number;
+  readonly defaultWindowId?: string;
 }
 
 export interface RoxyWorkspace {
@@ -93,6 +94,7 @@ export function loadRoxyConfig(options?: {
   const rawLimit = pick("ROXY_API_LIMIT_PER_MINUTES") || "50";
   const parsedLimit = Number.parseInt(rawLimit, 10);
   const limitPerMinute = Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 50;
+  const defaultWindowId = pick("ROXY_WINDOW_ID") || undefined;
 
   if (!apiUrl) {
     throw new ToolError("CONFIG_INVALID", "Missing ROXY_API_URL for RoxyBrowser Local API", {
@@ -105,7 +107,7 @@ export function loadRoxyConfig(options?: {
     });
   }
 
-  return { apiUrl, apiKey, limitPerMinute };
+  return { apiUrl, apiKey, limitPerMinute, defaultWindowId };
 }
 
 export class RoxyClient {
@@ -227,7 +229,7 @@ export class RoxyClient {
     name?: string;
     openIfClosed?: boolean;
   }): Promise<{ ws: string; dirId: string; workspaceId?: string; windowName?: string; opened: boolean }> {
-    let targetDirId = params.dirId;
+    let targetDirId = params.dirId ?? (!params.name ? this.config.defaultWindowId : undefined);
     let targetWorkspaceId = params.workspaceId;
     let targetName = params.name;
 

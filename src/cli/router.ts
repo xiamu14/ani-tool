@@ -20,7 +20,7 @@ const TOP_LEVEL_HELP = {
     "auth <subcmd>        Manage vaulted credentials (set / import / list / delete)",
     "connector <subcmd>   Register, list, describe, call, or remove HTTP connectors",
     "mcp <subcmd>         Install, list, call, or remove MCP servers",
-    "gflow auth <subcmd>  Manage gflow profiles and RoxyBrowser cookie sync",
+    "gflow <subcmd>       Run gflow CLI commands and RoxyBrowser auth sync",
     "skill <subcmd>       Manage skill sources, cross-agent links, and feedback",
     "sdk-path             Print generated thin client directory for agent scripts",
     "cache clear          Clear cached responses (all or --service <name>)",
