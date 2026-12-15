@@ -4,6 +4,7 @@ import { ToolError } from "../shared/errors.ts";
 import { resolveRuntimePaths } from "../shared/paths.ts";
 import { handleAuthCommand } from "./commands/auth.ts";
 import { handleConnectorCommand } from "./commands/connector.ts";
+import { handleGflowCommand } from "./commands/gflow.ts";
 import { handleMcpCommand } from "./commands/mcp.ts";
 import { handleSkillCommand } from "./commands/skill.ts";
 import { handleSystemCommand } from "./commands/system.ts";
@@ -19,6 +20,7 @@ const TOP_LEVEL_HELP = {
     "auth <subcmd>        Manage vaulted credentials (set / import / list / delete)",
     "connector <subcmd>   Register, list, describe, call, or remove HTTP connectors",
     "mcp <subcmd>         Install, list, call, or remove MCP servers",
+    "gflow auth <subcmd>  Manage gflow profiles and RoxyBrowser cookie sync",
     "skill <subcmd>       Manage skill sources, cross-agent links, and feedback",
     "sdk-path             Print generated thin client directory for agent scripts",
     "cache clear          Clear cached responses (all or --service <name>)",
@@ -60,6 +62,9 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         break;
       case "mcp":
         result = await handleMcpCommand(runtime, rest);
+        break;
+      case "gflow":
+        result = await handleGflowCommand(runtime, rest);
         break;
       case "skill":
         result = await handleSkillCommand(runtime, rest);

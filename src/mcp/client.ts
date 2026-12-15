@@ -13,9 +13,13 @@ export interface McpServerEntry {
   readonly args?: readonly string[];
   readonly url?: string;
   readonly authRef?: string;
+  readonly timeoutMs?: number;
   readonly tools: readonly McpToolSchema[];
   readonly installedAt: string;
 }
+
+const DEFAULT_INIT_TIMEOUT_MS = 30_000;
+const DEFAULT_CALL_TIMEOUT_MS = 300_000;
 
 interface JsonRpcResponse {
   id?: number;
@@ -25,7 +29,7 @@ interface JsonRpcResponse {
 
 export interface McpClient {
   listTools(): Promise<McpToolSchema[]>;
-  callTool(name: string, args: Record<string, unknown>): Promise<unknown>;
+  callTool(name: string, args: Record<string, unknown>, timeoutMs?: number): Promise<unknown>;
   close(): Promise<void>;
 }
 
@@ -41,7 +45,8 @@ class StdioMcpClient implements McpClient {
   constructor(
     private readonly command: string,
     private readonly args: readonly string[],
-    private readonly env: Record<string, string> = {}
+    private readonly env: Record<string, string> = {},
+    private readonly defaultCallTimeoutMs = DEFAULT_CALL_TIMEOUT_MS
   ) {}
 
   async connect(): Promise<void> {
@@ -113,7 +118,11 @@ class StdioMcpClient implements McpClient {
     stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method, params })}\n`);
   }
 
-  private request(method: string, params: Record<string, unknown>): Promise<JsonRpcResponse> {
+  private request(
+    method: string,
+    params: Record<string, unknown>,
+    timeoutMs = DEFAULT_INIT_TIMEOUT_MS
+  ): Promise<JsonRpcResponse> {
     const stdin = this.proc?.stdin;
     if (!stdin || typeof stdin === "number") {
       return Promise.reject(new ToolError("PROTOCOL_ERROR", "MCP stdio process is not connected"));
@@ -122,8 +131,8 @@ class StdioMcpClient implements McpClient {
     return new Promise<JsonRpcResponse>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new ToolError("PROTOCOL_ERROR", `MCP request "${method}" timed out`));
-      }, 15_000);
+        reject(new ToolError("PROTOCOL_ERROR", `MCP request "${method}" timed out after ${timeoutMs}ms`));
+      }, timeoutMs);
 
       this.pending.set(id, {
         resolve: (res) => {
@@ -148,8 +157,12 @@ class StdioMcpClient implements McpClient {
     return tools;
   }
 
-  async callTool(name: string, args: Record<string, unknown>): Promise<unknown> {
-    const res = await this.request("tools/call", { name, arguments: args });
+  async callTool(name: string, args: Record<string, unknown>, timeoutMs?: number): Promise<unknown> {
+    const res = await this.request(
+      "tools/call",
+      { name, arguments: args },
+      timeoutMs ?? this.defaultCallTimeoutMs
+    );
     if (res.error) {
       throw new ToolError("PROTOCOL_ERROR", res.error.message);
     }
@@ -169,10 +182,15 @@ class HttpMcpClient implements McpClient {
 
   constructor(
     private readonly url: string,
-    private readonly headers: Record<string, string> = {}
+    private readonly headers: Record<string, string> = {},
+    private readonly defaultCallTimeoutMs = DEFAULT_CALL_TIMEOUT_MS
   ) {}
 
-  private async request(method: string, params: Record<string, unknown>): Promise<JsonRpcResponse> {
+  private async request(
+    method: string,
+    params: Record<string, unknown>,
+    timeoutMs = DEFAULT_INIT_TIMEOUT_MS
+  ): Promise<JsonRpcResponse> {
     const id = this.nextId++;
     const response = await fetch(this.url, {
       method: "POST",
@@ -182,7 +200,7 @@ class HttpMcpClient implements McpClient {
         ...this.headers,
       },
       body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) {
       throw new ToolError("NETWORK_ERROR", `HTTP ${response.status} from MCP server ${this.url}`);
@@ -198,8 +216,12 @@ class HttpMcpClient implements McpClient {
     return (res.result?.tools ?? []) as McpToolSchema[];
   }
 
-  async callTool(name: string, args: Record<string, unknown>): Promise<unknown> {
-    const res = await this.request("tools/call", { name, arguments: args });
+  async callTool(name: string, args: Record<string, unknown>, timeoutMs?: number): Promise<unknown> {
+    const res = await this.request(
+      "tools/call",
+      { name, arguments: args },
+      timeoutMs ?? this.defaultCallTimeoutMs
+    );
     if (res.error) {
       throw new ToolError("PROTOCOL_ERROR", res.error.message);
     }
@@ -219,12 +241,12 @@ export async function createMcpClient(
     if (!entry.url) {
       throw new ToolError("CONFIG_INVALID", `MCP server "${entry.name}" missing url`);
     }
-    return new HttpMcpClient(entry.url, headers);
+    return new HttpMcpClient(entry.url, headers, entry.timeoutMs ?? DEFAULT_CALL_TIMEOUT_MS);
   }
   if (!entry.command) {
     throw new ToolError("CONFIG_INVALID", `MCP server "${entry.name}" missing command`);
   }
-  const client = new StdioMcpClient(entry.command, entry.args ?? []);
+  const client = new StdioMcpClient(entry.command, entry.args ?? [], {}, entry.timeoutMs ?? DEFAULT_CALL_TIMEOUT_MS);
   await client.connect();
   return client;
 }

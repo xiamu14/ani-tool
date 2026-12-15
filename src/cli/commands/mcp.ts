@@ -3,6 +3,17 @@ import { generateMcpClient, rebuildSdkBarrel } from "../../discovery/client-code
 import { ToolError } from "../../shared/errors.ts";
 import { boolFlag, parseCliArgs, parseJsonArg, strFlag } from "../format.ts";
 
+function parseTimeoutFlag(raw?: string): number | undefined {
+  if (!raw) return undefined;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new ToolError("INVALID_INPUT", `Invalid --timeout value: ${raw}`, {
+      hint: "Expected positive integer milliseconds (e.g. --timeout 300000).",
+    });
+  }
+  return parsed;
+}
+
 export async function handleMcpCommand(
   runtime: AppRuntime,
   argv: readonly string[]
@@ -13,10 +24,10 @@ export async function handleMcpCommand(
   if (!sub || sub === "help") {
     return {
       usage: [
-        "ani mcp install <name> --url <http-url> [--auth vault:<svc>] [--skip-introspect]",
-        "ani mcp install <name> --command <bin> [--args '[\"...\"]'] [--skip-introspect]",
+        "ani mcp install <name> --url <http-url> [--auth vault:<svc>] [--timeout <ms>] [--skip-introspect]",
+        "ani mcp install <name> --command <bin> [--args '[\"...\"]'] [--timeout <ms>] [--skip-introspect]",
         "ani mcp list",
-        "ani mcp call <server>.<tool> [--json '{...}'] [--profile default]",
+        "ani mcp call <server>.<tool> [--json '{...}'] [--profile default] [--timeout <ms>]",
         "ani mcp remove <name> [--purge-auth]",
       ],
     };
@@ -41,6 +52,7 @@ export async function handleMcpCommand(
       command,
       args,
       authRef: strFlag(flags, "auth"),
+      timeoutMs: parseTimeoutFlag(strFlag(flags, "timeout")),
       skipIntrospect: boolFlag(flags, "skip-introspect"),
     });
     const sdkFile = generateMcpClient(runtime.paths, entry);
@@ -68,6 +80,7 @@ export async function handleMcpCommand(
     }
     return runtime.mcp.call(id, parseJsonArg(strFlag(flags, "json")), {
       profile: strFlag(flags, "profile"),
+      timeoutMs: parseTimeoutFlag(strFlag(flags, "timeout")),
     });
   }
 

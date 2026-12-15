@@ -18,6 +18,7 @@ export interface InstallMcpInput {
   readonly args?: readonly string[];
   readonly url?: string;
   readonly authRef?: string;
+  readonly timeoutMs?: number;
   readonly skipIntrospect?: boolean;
 }
 
@@ -38,6 +39,7 @@ export class McpManager {
       args: input.args,
       url: input.url,
       authRef: input.authRef,
+      timeoutMs: input.timeoutMs,
       tools: [],
       installedAt: new Date().toISOString(),
     };
@@ -121,7 +123,7 @@ export class McpManager {
     }
     const headers = await this.resolveHeaders(entry.authRef, options.profile);
     const client = await this.pool.getOrConnect(entry, headers);
-    const data = await client.callTool(toolName, args);
+    const data = await client.callTool(toolName, args, options.timeoutMs);
     return { ok: true, data, fromCache: false };
   }
 

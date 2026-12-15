@@ -55,6 +55,7 @@ export interface CallOptions {
   readonly profile?: string;
   readonly noCache?: boolean;
   readonly idempotencyKey?: string;
+  readonly timeoutMs?: number;
 }
 
 export interface CallResult {
