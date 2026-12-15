@@ -9,7 +9,8 @@ import { APP_VERSION, loadRuntimeConfig, saveRuntimeConfig } from "../../shared/
 import { ToolError } from "../../shared/errors.ts";
 import { ensureRuntimeDirs } from "../../shared/paths.ts";
 import type { CapabilitySource } from "../../shared/types.ts";
-import { boolFlag, parseCliArgs, strFlag } from "../format.ts";
+import { boolFlag, isHelpRequested, parseCliArgs, strFlag } from "../format.ts";
+import { getCommandHelp } from "../help.ts";
 
 function installBinaryPath(): string {
   return join(homedir(), ".local", "bin", "ani");
@@ -21,6 +22,16 @@ export async function handleSystemCommand(
   argv: readonly string[]
 ): Promise<unknown> {
   const { positionals, flags } = parseCliArgs(argv);
+  const help = getCommandHelp(command);
+  const sub = positionals[0];
+
+  if (
+    help &&
+    (isHelpRequested(flags) ||
+      ((command === "cache" || command === "daemon") && (!sub || sub === "help")))
+  ) {
+    return help;
+  }
 
   if (command === "setup" || command === "init") {
     ensureRuntimeDirs(runtime.paths);

@@ -1,7 +1,8 @@
 import type { AppRuntime } from "../../daemon/runtime-context.ts";
 import { ToolError } from "../../shared/errors.ts";
 import { parseInjectionRule } from "../../vault/index.ts";
-import { parseCliArgs, strFlag } from "../format.ts";
+import { isHelpRequested, parseCliArgs, strFlag } from "../format.ts";
+import { COMMAND_HELP } from "../help.ts";
 
 export async function handleAuthCommand(
   runtime: AppRuntime,
@@ -10,15 +11,8 @@ export async function handleAuthCommand(
   const { positionals, flags } = parseCliArgs(argv);
   const sub = positionals[0];
 
-  if (!sub || sub === "help") {
-    return {
-      usage: [
-        "ani auth list",
-        "ani auth set <service> --secret <value> [--inject bearer|header:X-API-Key={secret}|query:key] [--profile default]",
-        "ani auth import <service> --from-env <path>:<ENV_KEY> [--inject ...] [--profile default]",
-        "ani auth delete <service> [--profile default]",
-      ],
-    };
+  if (isHelpRequested(flags) || !sub || sub === "help") {
+    return COMMAND_HELP.auth;
   }
 
   if (sub === "list") {

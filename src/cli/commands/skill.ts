@@ -4,7 +4,8 @@ import { loadRuntimeConfig } from "../../shared/config.ts";
 import { ToolError } from "../../shared/errors.ts";
 import type { FeedbackOutcome } from "../../skills/index.ts";
 import { SELF_SKILL_NAME } from "../../skills/self-skill.ts";
-import { parseCliArgs, strFlag } from "../format.ts";
+import { isHelpRequested, parseCliArgs, strFlag } from "../format.ts";
+import { COMMAND_HELP } from "../help.ts";
 
 export async function handleSkillCommand(
   runtime: AppRuntime,
@@ -13,19 +14,8 @@ export async function handleSkillCommand(
   const { positionals, flags } = parseCliArgs(argv);
   const sub = positionals[0];
 
-  if (!sub || sub === "help") {
-    return {
-      usage: [
-        "ani skill list",
-        "ani skill read <name>",
-        "ani skill source add <dir> [--name <alias>] [--mode link|managed] [--exclude-agents a,b]",
-        "ani skill remove <sourceName>",
-        "ani skill link [--target claude,agy,codex,cursor]",
-        "ani skill unlink",
-        "ani skill feedback <name> --outcome success|fail|correction --note <text> [--agent <id>]",
-        "ani skill feedback-list [name]",
-      ],
-    };
+  if (isHelpRequested(flags) || !sub || sub === "help") {
+    return COMMAND_HELP.skill;
   }
 
   if (sub === "list") {

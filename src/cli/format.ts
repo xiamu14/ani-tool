@@ -15,6 +15,10 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
       positionals.push(...argv.slice(i + 1));
       break;
     }
+    if (token === "-h" || token === "--help") {
+      flags.help = true;
+      continue;
+    }
     if (token.startsWith("--")) {
       const body = token.slice(2);
       const eqIdx = body.indexOf("=");
@@ -22,7 +26,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
         flags[body.slice(0, eqIdx)] = body.slice(eqIdx + 1);
       } else {
         const next = argv[i + 1];
-        if (next !== undefined && !next.startsWith("--")) {
+        if (next !== undefined && !next.startsWith("--") && next !== "-h") {
           flags[body] = next;
           i += 1;
         } else {
@@ -43,6 +47,10 @@ export function strFlag(flags: Record<string, string | boolean>, key: string): s
 
 export function boolFlag(flags: Record<string, string | boolean>, key: string): boolean {
   return flags[key] === true || flags[key] === "true";
+}
+
+export function isHelpRequested(flags: Record<string, string | boolean>): boolean {
+  return boolFlag(flags, "help");
 }
 
 export function parseJsonArg(raw?: string): Record<string, unknown> {

@@ -1,7 +1,8 @@
 import type { AppRuntime } from "../../daemon/runtime-context.ts";
 import { generateMcpClient, rebuildSdkBarrel } from "../../discovery/client-codegen.ts";
 import { ToolError } from "../../shared/errors.ts";
-import { boolFlag, parseCliArgs, parseJsonArg, strFlag } from "../format.ts";
+import { boolFlag, isHelpRequested, parseCliArgs, parseJsonArg, strFlag } from "../format.ts";
+import { COMMAND_HELP } from "../help.ts";
 
 function parseTimeoutFlag(raw?: string): number | undefined {
   if (!raw) return undefined;
@@ -21,16 +22,8 @@ export async function handleMcpCommand(
   const { positionals, flags } = parseCliArgs(argv);
   const sub = positionals[0];
 
-  if (!sub || sub === "help") {
-    return {
-      usage: [
-        "ani mcp install <name> --url <http-url> [--auth vault:<svc>] [--timeout <ms>] [--skip-introspect]",
-        "ani mcp install <name> --command <bin> [--args '[\"...\"]'] [--timeout <ms>] [--skip-introspect]",
-        "ani mcp list",
-        "ani mcp call <server>.<tool> [--json '{...}'] [--profile default] [--timeout <ms>]",
-        "ani mcp remove <name> [--purge-auth]",
-      ],
-    };
+  if (isHelpRequested(flags) || !sub || sub === "help") {
+    return COMMAND_HELP.mcp;
   }
 
   if (sub === "install") {

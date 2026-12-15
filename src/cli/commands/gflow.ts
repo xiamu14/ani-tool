@@ -1,24 +1,8 @@
 import type { AppRuntime } from "../../daemon/runtime-context.ts";
 import { GflowAuthManager } from "../../gflow/auth-manager.ts";
 import { ToolError } from "../../shared/errors.ts";
-import { boolFlag, parseCliArgs, strFlag } from "../format.ts";
-
-const GFLOW_HELP = {
-  usage: [
-    "ani gflow auth login --from roxyChrome [--dir-id <id> | --name <window>] [--workspace-id <id>] [--ws <wsUrl>] [--profile default] [--open] [--dump <file>] [--verify] [--no-default] [--env-file .env]",
-    "ani gflow auth login --from-file <cookies.json> [--profile default] [--verify] [--no-default]",
-    "ani gflow auth switch <profile> [--from roxyChrome ...] [--from-file <cookies.json>]",
-    "ani gflow auth use <profile>",
-    "ani gflow auth open [--dir-id <id> | --name <window>] [--workspace-id <id>] [--env-file .env]",
-    "ani gflow auth logout [--profile <name>]",
-    "ani gflow auth status [--profile <name>]",
-    "ani gflow auth list",
-    "ani gflow auth export --profile <name> --out <cookies.json>",
-    "ani gflow auth roxy-list [--workspace-id <id>] [--env-file .env]",
-    "ani gflow roxy-open [--dir-id <id> | --name <window>] [--workspace-id <id>] [--env-file .env]",
-    "ani gflow <any-gflow-command> [args...] [--sync-roxy]",
-  ],
-};
+import { boolFlag, isHelpRequested, parseCliArgs, strFlag } from "../format.ts";
+import { COMMAND_HELP } from "../help.ts";
 
 export async function handleGflowCommand(
   runtime: AppRuntime,
@@ -28,11 +12,14 @@ export async function handleGflowCommand(
   const { positionals, flags } = parseCliArgs(argv);
   const group = positionals[0];
 
-  if (!group || group === "help" || (group === "--help" && argv.length === 1)) {
-    return GFLOW_HELP;
+  if (!group || group === "help") {
+    return COMMAND_HELP.gflow;
   }
 
   if (group === "roxy-open") {
+    if (isHelpRequested(flags)) {
+      return COMMAND_HELP.gflow;
+    }
     return manager.openRoxyWindow({
       dirId: strFlag(flags, "dir-id"),
       workspaceId: strFlag(flags, "workspace-id"),
@@ -60,8 +47,8 @@ export async function handleGflowCommand(
   }
 
   const action = positionals[1];
-  if (!action || action === "help") {
-    return GFLOW_HELP;
+  if (isHelpRequested(flags) || !action || action === "help") {
+    return COMMAND_HELP.gflow;
   }
 
   const from = strFlag(flags, "from")?.toLowerCase();

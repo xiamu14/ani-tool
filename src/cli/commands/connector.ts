@@ -1,7 +1,8 @@
 import type { AppRuntime } from "../../daemon/runtime-context.ts";
 import { generateConnectorClient, rebuildSdkBarrel } from "../../discovery/client-codegen.ts";
 import { ToolError } from "../../shared/errors.ts";
-import { boolFlag, parseCliArgs, parseJsonArg, strFlag } from "../format.ts";
+import { boolFlag, isHelpRequested, parseCliArgs, parseJsonArg, strFlag } from "../format.ts";
+import { COMMAND_HELP } from "../help.ts";
 
 export async function handleConnectorCommand(
   runtime: AppRuntime,
@@ -10,16 +11,8 @@ export async function handleConnectorCommand(
   const { positionals, flags } = parseCliArgs(argv);
   const sub = positionals[0];
 
-  if (!sub || sub === "help") {
-    return {
-      usage: [
-        "ani connector register <spec.yaml|spec.json>",
-        "ani connector list",
-        "ani connector describe <name>",
-        "ani connector call <name>.<endpoint> [--json '{...}'] [--profile default] [--no-cache] [--idempotency-key <k>]",
-        "ani connector remove <name> [--purge-auth]",
-      ],
-    };
+  if (isHelpRequested(flags) || !sub || sub === "help") {
+    return COMMAND_HELP.connector;
   }
 
   if (sub === "register") {
