@@ -4,7 +4,6 @@ import { ToolError } from "../shared/errors.ts";
 import { resolveRuntimePaths } from "../shared/paths.ts";
 import { handleAuthCommand } from "./commands/auth.ts";
 import { handleConnectorCommand } from "./commands/connector.ts";
-import { handleGflowCommand } from "./commands/gflow.ts";
 import { handleMcpCommand } from "./commands/mcp.ts";
 import { handleSkillCommand } from "./commands/skill.ts";
 import { handleSystemCommand } from "./commands/system.ts";
@@ -63,9 +62,6 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         break;
       case "mcp":
         result = await handleMcpCommand(runtime, rest);
-        break;
-      case "gflow":
-        result = await handleGflowCommand(runtime, rest);
         break;
       case "skill":
         result = await handleSkillCommand(runtime, rest);

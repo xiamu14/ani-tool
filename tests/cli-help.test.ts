@@ -4,14 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleAuthCommand } from "../src/cli/commands/auth.ts";
 import { handleConnectorCommand } from "../src/cli/commands/connector.ts";
-import { handleGflowCommand } from "../src/cli/commands/gflow.ts";
 import { handleMcpCommand } from "../src/cli/commands/mcp.ts";
 import { handleSkillCommand } from "../src/cli/commands/skill.ts";
 import { handleSystemCommand } from "../src/cli/commands/system.ts";
 import { isHelpRequested, parseCliArgs } from "../src/cli/format.ts";
 import { COMMAND_HELP } from "../src/cli/help.ts";
 import { createAppRuntime } from "../src/daemon/runtime-context.ts";
-import { GflowAuthManager, type CommandRunner } from "../src/gflow/auth-manager.ts";
 import { resolveRuntimePaths } from "../src/shared/paths.ts";
 import { EncryptedFileBackend } from "../src/vault/index.ts";
 
@@ -91,33 +89,6 @@ describe("CLI -h / --help support", () => {
       expect(await handleSystemCommand(runtime, "daemon", ["start", "--help"])).toEqual(COMMAND_HELP.daemon);
       expect(await handleSystemCommand(runtime, "serve", ["--mcp", "-h"])).toEqual(COMMAND_HELP.serve);
       expect(await handleSystemCommand(runtime, "uninstall", ["--confirm", "-h"])).toEqual(COMMAND_HELP.uninstall);
-    } finally {
-      await runtime.close();
-    }
-  });
-
-  test("gflow handles -h/--help for built-in actions while keeping passthrough help", async () => {
-    const runtime = createTestRuntime();
-    const forwarded: string[][] = [];
-    const runner: CommandRunner = async (cmd) => {
-      forwarded.push([...cmd]);
-      return { exitCode: 0, stdout: "gflow credits help", stderr: "" };
-    };
-    const manager = new GflowAuthManager(runtime.paths, runner);
-
-    try {
-      expect(await handleGflowCommand(runtime, ["-h"], manager)).toEqual(COMMAND_HELP.gflow);
-      expect(await handleGflowCommand(runtime, ["--help"], manager)).toEqual(COMMAND_HELP.gflow);
-      expect(await handleGflowCommand(runtime, ["auth", "-h"], manager)).toEqual(COMMAND_HELP.gflow);
-      expect(await handleGflowCommand(runtime, ["auth", "--help"], manager)).toEqual(COMMAND_HELP.gflow);
-      expect(await handleGflowCommand(runtime, ["auth", "login", "-h"], manager)).toEqual(COMMAND_HELP.gflow);
-      expect(await handleGflowCommand(runtime, ["roxy-open", "--help"], manager)).toEqual(COMMAND_HELP.gflow);
-      expect(forwarded.length).toBe(0);
-
-      await handleGflowCommand(runtime, ["credits", "--help"], manager);
-      expect(forwarded.length).toBe(1);
-      expect(forwarded[0]).toContain("credits");
-      expect(forwarded[0]).toContain("--help");
     } finally {
       await runtime.close();
     }
