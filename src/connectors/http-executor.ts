@@ -2,6 +2,7 @@ import type { ResponseCache } from "../cache/index.ts";
 import { ToolError } from "../shared/errors.ts";
 import type { CallOptions, CallResult } from "../shared/types.ts";
 import type { CredentialVault } from "../vault/index.ts";
+import { validateEndpointInput } from "./input-validator.ts";
 import type { HttpConnectorSpec, HttpEndpointSpec } from "./spec-loader.ts";
 
 function buildRequestUrl(
@@ -51,6 +52,7 @@ export async function executeHttpEndpoint(params: {
   fetchImpl?: typeof fetch;
 }): Promise<CallResult> {
   const { connector, endpoint, input, options, vault, cache } = params;
+  validateEndpointInput(`${connector.name}.${endpoint.name}`, input, endpoint.inputSchema);
   const fetchFn = params.fetchImpl ?? fetch;
   const profile = options.profile ?? "default";
 

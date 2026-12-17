@@ -159,8 +159,8 @@ export async function handleSystemCommand(
 
   if (command === "describe") {
     const id = positionals[0];
-    if (!id) throw new ToolError("INVALID_INPUT", "Missing capability id");
-    return runtime.discovery.describe(id);
+    if (!id) throw new ToolError("INVALID_INPUT", "Missing capability or service id");
+    return runtime.discovery.describeTarget(id);
   }
 
   if (command === "sdk-path") {

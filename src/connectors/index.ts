@@ -28,6 +28,12 @@ export class ConnectorManager {
   registerFromFile(sourceFile: string): HttpConnectorSpec {
     const spec = loadConnectorSpecFile(sourceFile);
     ensureRuntimeDirs(this.paths);
+    for (const oldExt of [".yaml", ".yml", ".json"]) {
+      const existing = join(this.paths.connectorsDir, `${spec.name}${oldExt}`);
+      if (existsSync(existing)) {
+        rmSync(existing, { force: true });
+      }
+    }
     const ext = extname(sourceFile) || ".yaml";
     const dest = join(this.paths.connectorsDir, `${spec.name}${ext}`);
     copyFileSync(sourceFile, dest);
@@ -76,6 +82,7 @@ export class ConnectorManager {
     const out: CapabilityDescriptor[] = [];
     for (const connector of this.list()) {
       for (const ep of Object.values(connector.endpoints)) {
+        const mergedNotes = [connector.notes, ep.notes].filter(Boolean).join("\n") || undefined;
         out.push({
           id: `${connector.name}.${ep.name}`,
           source: "http",
@@ -83,6 +90,8 @@ export class ConnectorManager {
           name: ep.name,
           summary: ep.summary,
           tags: ep.tags,
+          ...(mergedNotes ? { notes: mergedNotes } : {}),
+          ...(ep.examples ? { examples: ep.examples } : {}),
           inputSchema: ep.inputSchema,
           authRef: connector.authRef,
         });

@@ -92,7 +92,7 @@ export async function handleGatewayRequest(
           limit: typeof args.limit === "number" ? args.limit : undefined,
         });
       } else if (toolName === "describe_capability") {
-        payload = runtime.discovery.describe(String(args.id ?? ""));
+        payload = runtime.discovery.describeTarget(String(args.id ?? ""));
       } else if (toolName === "load_skill") {
         payload = runtime.skills.read(String(args.name ?? ""));
       } else if (toolName === "call_capability") {

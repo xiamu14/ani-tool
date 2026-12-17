@@ -7,6 +7,8 @@ export interface CapabilityDescriptor {
   readonly name: string;
   readonly summary: string;
   readonly tags: readonly string[];
+  readonly notes?: string;
+  readonly examples?: readonly Record<string, unknown>[];
   readonly inputSchema?: Record<string, unknown>;
   readonly authRef?: string;
 }

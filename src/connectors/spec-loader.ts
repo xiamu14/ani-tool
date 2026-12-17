@@ -14,6 +14,8 @@ export interface HttpEndpointSpec {
   readonly path: string;
   readonly summary: string;
   readonly tags: readonly string[];
+  readonly notes?: string;
+  readonly examples?: readonly Record<string, unknown>[];
   readonly inputSchema?: Record<string, unknown>;
   readonly cache?: CachePolicySpec;
   readonly headers?: Record<string, string>;
@@ -23,6 +25,7 @@ export interface HttpConnectorSpec {
   readonly name: string;
   readonly baseUrl: string;
   readonly authRef?: string;
+  readonly notes?: string;
   readonly defaultHeaders: Record<string, string>;
   readonly timeoutMs: number;
   readonly retry: RetryPolicySpec;
@@ -137,12 +140,18 @@ export function parseConnectorText(content: string, sourceLabel: string): HttpCo
     const ep = epVal as Record<string, unknown>;
     const method = String(ep.method ?? "GET").toUpperCase() as HttpEndpointSpec["method"];
     const path = String(ep.path ?? "/");
+    const rawNotes = typeof ep.notes === "string" ? ep.notes.trim() : "";
+    const rawExamples = Array.isArray(ep.examples)
+      ? ep.examples.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+      : [];
     endpoints[epName] = {
       name: epName,
       method,
       path,
       summary: String(ep.summary ?? ep.description ?? `${method} ${path}`),
       tags: Array.isArray(ep.tags) ? ep.tags.map(String) : [name],
+      ...(rawNotes ? { notes: rawNotes } : {}),
+      ...(rawExamples.length > 0 ? { examples: rawExamples } : {}),
       inputSchema: (ep.inputSchema ?? ep.input_schema) as Record<string, unknown> | undefined,
       cache: parseCacheSpec(ep.cache, ep.idempotency),
       headers: ep.headers as Record<string, string> | undefined,
@@ -150,10 +159,15 @@ export function parseConnectorText(content: string, sourceLabel: string): HttpCo
   }
 
   const timeoutSec = parseDurationSeconds(obj.timeout ?? 30) ?? 30;
+  const connectorNotes =
+    typeof (obj.notes ?? obj.description) === "string"
+      ? String(obj.notes ?? obj.description).trim()
+      : "";
   return {
     name,
     baseUrl,
     authRef: typeof (obj.authRef ?? obj.auth) === "string" ? String(obj.authRef ?? obj.auth) : undefined,
+    ...(connectorNotes ? { notes: connectorNotes } : {}),
     defaultHeaders: (obj.headers && typeof obj.headers === "object"
       ? (obj.headers as Record<string, string>)
       : {}),

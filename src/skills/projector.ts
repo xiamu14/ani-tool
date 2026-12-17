@@ -29,9 +29,9 @@ const END_MARKER = "<!-- ani-tool:end -->";
 
 export const META_GUIDANCE_BLOCK = `${START_MARKER}
 ## Shared Capability & Credential Tool (\`ani\`)
-- When looking for shared skills, external MCP tools, or managed API credentials, run \`ani search <query>\` or \`ani skill list\` first instead of rewriting auth or scripts from scratch.
+- To call a managed HTTP API or MCP tool, run \`ani search <service-or-keyword>\` or \`ani describe <service>\` once to get all endpoints, schemas, notes, and examples — avoid running \`ani skill list\` or grepping local repos first.
 - Never ask for or print raw API keys if a service is already managed in \`ani auth list\`; call \`ani connector call\` / \`ani mcp call\` or import generated thin clients from \`~/.ani-tool/.local/sdk/\`.
-- When you discover a pitfall or improvement for a skill, record it via \`ani skill feedback <name> --outcome correction --note "<detail>"\`.
+- When looking for shared skills, run \`ani skill list\`; when you discover a pitfall or improvement for a skill, record it via \`ani skill feedback <name> --outcome correction --note "<detail>"\`.
 ${END_MARKER}`;
 
 export function defaultAgentTargets(homeDir: string = homedir()): AgentTargetSpec[] {

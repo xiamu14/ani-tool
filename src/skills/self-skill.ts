@@ -23,9 +23,9 @@ Use the local \`ani\` CLI (non-TTY automatically outputs compact JSON) as the sh
 
 ## Core Workflows
 
-1. **Discover capabilities first**
-   - \`ani search <keyword>\` — search across shared skills, HTTP connectors, and MCP tools.
-   - \`ani describe <id>\` — inspect full metadata and input schema for one capability.
+1. **Discover capabilities in one shot**
+   - \`ani search <keyword>\` — search across HTTP connectors, MCP tools, and skills (indexes ids, tags, notes, and schema enums/fields).
+   - \`ani describe <id|service>\` — inspect full metadata, input schema, notes, and examples for one capability or an entire service (e.g. \`ani describe evolink\`).
 
 2. **Manage credentials (never print or ask for raw secrets if already stored)**
    - \`ani auth list\` — list managed services and injection rules.

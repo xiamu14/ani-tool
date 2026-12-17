@@ -13,7 +13,7 @@ export const TOP_LEVEL_HELP = {
   commands: [
     "setup / init         Install and auto-wire local agents in one step",
     "search <query>       Discover shared skills, MCP tools, and HTTP connectors",
-    "describe <id>        Inspect full schema and metadata for a capability",
+    "describe <id|svc>    Inspect full schema, notes, and examples for a capability or service",
     "auth <subcmd>        Manage vaulted credentials (set / import / list / delete)",
     "connector <subcmd>   Register, list, describe, call, or remove HTTP connectors",
     "mcp <subcmd>         Install, list, call, or remove MCP servers",
@@ -52,8 +52,8 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
   },
   describe: {
     command: "ani describe",
-    summary: "Inspect full schema and metadata for a single capability.",
-    usage: ["ani describe <id>"],
+    summary: "Inspect full schema, notes, and examples for a capability or service.",
+    usage: ["ani describe <id|service>"],
   },
   auth: {
     command: "ani auth",
