@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { ToolError } from "./errors.ts";
 import type { RuntimePaths } from "./paths.ts";
 import { ensureRuntimeDirs } from "./paths.ts";
 import type { RuntimeConfig } from "./types.ts";
@@ -19,7 +20,23 @@ export function loadRuntimeConfig(paths: RuntimePaths): RuntimeConfig {
   if (!existsSync(paths.configFile)) {
     return defaultRuntimeConfig();
   }
-  const raw = readFileSync(paths.configFile, "utf8");
+  let raw: string;
+  try {
+    raw = readFileSync(paths.configFile, "utf8");
+  } catch (err) {
+    const code = typeof err === "object" && err !== null ? (err as { code?: string }).code : undefined;
+    if (code === "EPERM" || code === "EACCES") {
+      throw new ToolError(
+        "PERMISSION_DENIED",
+        `Permission denied reading "${paths.configFile}" (${code})`,
+        {
+          hint: `Check filesystem permissions or sandbox rules for "${paths.rootDir}", or set TOOL_HOME to an accessible directory.`,
+          cause: err,
+        }
+      );
+    }
+    throw err;
+  }
   const parsed = JSON.parse(raw) as Partial<RuntimeConfig>;
   const defaults = defaultRuntimeConfig();
   return {

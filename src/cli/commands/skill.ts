@@ -2,31 +2,50 @@ import { basename } from "node:path";
 import type { AppRuntime } from "../../daemon/runtime-context.ts";
 import { loadRuntimeConfig } from "../../shared/config.ts";
 import { ToolError } from "../../shared/errors.ts";
-import type { FeedbackOutcome } from "../../skills/index.ts";
+import type { RuntimePaths } from "../../shared/paths.ts";
+import { listSkills, readSkill, type FeedbackOutcome } from "../../skills/index.ts";
 import { SELF_SKILL_NAME } from "../../skills/self-skill.ts";
-import { isHelpRequested, parseCliArgs, strFlag } from "../format.ts";
+import { boolFlag, isHelpRequested, parseCliArgs, strFlag } from "../format.ts";
 import { COMMAND_HELP } from "../help.ts";
 
-export async function handleSkillCommand(
-  runtime: AppRuntime,
+export function tryHandleReadOnlySkillCommand(
+  paths: RuntimePaths,
   argv: readonly string[]
-): Promise<unknown> {
+): { handled: true; result: unknown } | { handled: false } {
   const { positionals, flags } = parseCliArgs(argv);
   const sub = positionals[0];
 
   if (isHelpRequested(flags) || !sub || sub === "help") {
-    return COMMAND_HELP.skill;
+    return { handled: true, result: COMMAND_HELP.skill };
   }
 
   if (sub === "list") {
-    return runtime.skills.list();
+    return {
+      handled: true,
+      result: listSkills(paths, { fullDescription: boolFlag(flags, "full") }),
+    };
   }
 
   if (sub === "read") {
     const name = positionals[1];
     if (!name) throw new ToolError("INVALID_INPUT", "Missing skill name");
-    return runtime.skills.read(name);
+    return { handled: true, result: readSkill(paths, name) };
   }
+
+  return { handled: false };
+}
+
+export async function handleSkillCommand(
+  runtime: AppRuntime,
+  argv: readonly string[]
+): Promise<unknown> {
+  const readOnly = tryHandleReadOnlySkillCommand(runtime.paths, argv);
+  if (readOnly.handled) {
+    return readOnly.result;
+  }
+
+  const { positionals, flags } = parseCliArgs(argv);
+  const sub = positionals[0];
 
   if (sub === "remove") {
     const sourceName = positionals[1];

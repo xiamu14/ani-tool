@@ -1,6 +1,7 @@
 import { mkdirSync, existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { ToolError } from "./errors.ts";
 
 export interface RuntimePaths {
   readonly rootDir: string;
@@ -45,6 +46,14 @@ export function resolveRuntimePaths(overrideRoot?: string): RuntimePaths {
   };
 }
 
+function getFsErrorCode(err: unknown): string | undefined {
+  return typeof err === "object" && err !== null ? (err as { code?: string }).code : undefined;
+}
+
+function isFsAccessError(code: string | undefined): boolean {
+  return code === "EPERM" || code === "EACCES" || code === "EROFS";
+}
+
 export function ensureRuntimeDirs(paths: RuntimePaths): void {
   const dirs = [
     paths.rootDir,
@@ -57,10 +66,43 @@ export function ensureRuntimeDirs(paths: RuntimePaths): void {
     paths.logsDir,
   ];
   for (const dir of dirs) {
-    mkdirSync(dir, { recursive: true });
+    if (existsSync(dir)) {
+      continue;
+    }
+    try {
+      mkdirSync(dir, { recursive: true });
+    } catch (err) {
+      const code = getFsErrorCode(err);
+      if (isFsAccessError(code) || code === "EEXIST") {
+        throw new ToolError(
+          "PERMISSION_DENIED",
+          `Cannot access or create runtime directory "${dir}" (${code})`,
+          {
+            hint: `Check filesystem permissions or sandbox rules for "${paths.rootDir}", or set TOOL_HOME to a writable directory.`,
+            cause: err,
+          }
+        );
+      }
+      throw err;
+    }
   }
   const gitignorePath = join(paths.rootDir, ".gitignore");
   if (!existsSync(gitignorePath)) {
-    writeFileSync(gitignorePath, ".local/\n.DS_Store\n", "utf8");
+    try {
+      writeFileSync(gitignorePath, ".local/\n.DS_Store\n", "utf8");
+    } catch (err) {
+      const code = getFsErrorCode(err);
+      if (isFsAccessError(code)) {
+        throw new ToolError(
+          "PERMISSION_DENIED",
+          `Cannot write "${gitignorePath}" (${code})`,
+          {
+            hint: `Check filesystem permissions or sandbox rules for "${paths.rootDir}", or set TOOL_HOME to a writable directory.`,
+            cause: err,
+          }
+        );
+      }
+      throw err;
+    }
   }
 }

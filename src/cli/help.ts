@@ -91,7 +91,7 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     command: "ani skill",
     summary: "Manage skill sources, cross-agent links, and feedback.",
     usage: [
-      "ani skill list",
+      "ani skill list [--full]",
       "ani skill read <name>",
       "ani skill source add <dir> [--name <alias>] [--mode link|managed] [--exclude-agents a,b]",
       "ani skill remove <sourceName>",
@@ -99,6 +99,9 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
       "ani skill unlink",
       "ani skill feedback <name> --outcome success|fail|correction --note <text> [--agent <id>]",
       "ani skill feedback-list [name]",
+    ],
+    options: [
+      "--full             Show full untruncated skill descriptions in 'ani skill list'",
     ],
   },
   "sdk-path": {

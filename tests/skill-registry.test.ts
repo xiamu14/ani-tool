@@ -1,15 +1,25 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tryHandleReadOnlySkillCommand } from "../src/cli/commands/skill.ts";
 import { createAppRuntime } from "../src/daemon/runtime-context.ts";
-import { resolveRuntimePaths } from "../src/shared/paths.ts";
-import type { AgentTargetSpec } from "../src/skills/index.ts";
+import { ensureRuntimeDirs, resolveRuntimePaths } from "../src/shared/paths.ts";
+import { summarizeSkillDescription, type AgentTargetSpec } from "../src/skills/index.ts";
+import type { SkillMeta } from "../src/shared/types.ts";
 import { EncryptedFileBackend } from "../src/vault/index.ts";
 
 const tempDirs: string[] = [];
+const restorePermissions: string[] = [];
 
 afterEach(() => {
+  while (restorePermissions.length > 0) {
+    try {
+      chmodSync(restorePermissions.pop()!, 0o755);
+    } catch {
+      // ignore cleanup errors
+    }
+  }
   while (tempDirs.length > 0) {
     rmSync(tempDirs.pop()!, { recursive: true, force: true });
   }
@@ -124,5 +134,92 @@ describe("SkillManager", () => {
 
     expect(() => runtime.skills.list()).toThrow(/Malformed YAML frontmatter/);
     await runtime.close();
+  });
+
+  test("summarizes overly long skill descriptions in CLI list by default and preserves full with --full", () => {
+    const root = mkdtempSync(join(tmpdir(), "skill-summary-"));
+    tempDirs.push(root);
+
+    const srcDir = join(root, "skills");
+    const longSkillDir = join(srcDir, "ai-director");
+    mkdirSync(longSkillDir, { recursive: true });
+    const longDesc =
+      "AI导演完整版。影视级全流程 AI 导演 Skill，也是一个会引导创作者做判断的决策系统：开工先判定作品形态，再让创作者指定导演、摄影机、镜头、布光与美学；确认后按影视工业标准连续完成 P0 到 P6 全流程交付。".repeat(
+        6
+      );
+    writeFileSync(
+      join(longSkillDir, "SKILL.md"),
+      `---\nname: ai-director\ndescription: ${JSON.stringify(longDesc)}\n---\nBody.\n`,
+      "utf8"
+    );
+
+    const toolHome = join(root, "home");
+    mkdirSync(toolHome, { recursive: true });
+    writeFileSync(
+      join(toolHome, "config.json"),
+      JSON.stringify({
+        version: "0.1.0",
+        defaultProfile: "default",
+        daemonIdleSeconds: 600,
+        skillSources: [{ name: "personal", path: srcDir, mode: "link" }],
+        linkedAgents: [],
+      }),
+      "utf8"
+    );
+
+    const paths = resolveRuntimePaths(toolHome);
+    const defaultRes = tryHandleReadOnlySkillCommand(paths, ["list"]);
+    expect(defaultRes.handled).toBe(true);
+    const defaultList = (defaultRes as { handled: true; result: SkillMeta[] }).result;
+    expect(defaultList).toHaveLength(1);
+    expect(defaultList[0]!.description.length).toBeLessThanOrEqual(185);
+    expect(defaultList[0]!.description.endsWith("…")).toBe(true);
+
+    const fullRes = tryHandleReadOnlySkillCommand(paths, ["list", "--full"]);
+    expect(fullRes.handled).toBe(true);
+    const fullList = (fullRes as { handled: true; result: SkillMeta[] }).result;
+    expect(fullList[0]!.description).toBe(longDesc);
+
+    expect(summarizeSkillDescription("Short description.")).toBe("Short description.");
+  });
+
+  test("runs read-only skill list without creating runtime dirs or sqlite on a read-only TOOL_HOME", () => {
+    const root = mkdtempSync(join(tmpdir(), "skill-ro-"));
+    tempDirs.push(root);
+
+    const srcDir = join(root, "skills");
+    mkdirSync(join(srcDir, "demo"), { recursive: true });
+    writeFileSync(
+      join(srcDir, "demo", "SKILL.md"),
+      "---\nname: demo\ndescription: Read-only test skill\n---\nBody.\n",
+      "utf8"
+    );
+
+    const toolHome = join(root, "ro-home");
+    mkdirSync(toolHome, { recursive: true });
+    writeFileSync(
+      join(toolHome, "config.json"),
+      JSON.stringify({
+        version: "0.1.0",
+        defaultProfile: "default",
+        daemonIdleSeconds: 600,
+        skillSources: [{ name: "personal", path: srcDir, mode: "link" }],
+        linkedAgents: [],
+      }),
+      "utf8"
+    );
+    chmodSync(toolHome, 0o555);
+    restorePermissions.push(toolHome);
+
+    const paths = resolveRuntimePaths(toolHome);
+    const res = tryHandleReadOnlySkillCommand(paths, ["list"]);
+    expect(res.handled).toBe(true);
+    const list = (res as { handled: true; result: SkillMeta[] }).result;
+    expect(list.map((s) => s.name)).toEqual(["demo"]);
+    expect(existsSync(paths.localDir)).toBe(false);
+    expect(existsSync(paths.databaseFile)).toBe(false);
+
+    // Calling ensureRuntimeDirs on the read-only TOOL_HOME should surface PERMISSION_DENIED, not raw EEXIST.
+    expect(() => ensureRuntimeDirs(paths)).toThrow(/Cannot access or create runtime directory/);
   });
 });

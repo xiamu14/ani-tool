@@ -19,6 +19,81 @@ import { ensureSelfSkill, SELF_SKILL_NAME } from "./self-skill.ts";
 export type { AgentTargetSpec, FeedbackOutcome, SkillFeedbackEntry };
 export { defaultAgentTargets, detectInstalledAgents };
 
+export const DEFAULT_DESCRIPTION_MAX_LENGTH = 180;
+
+export function summarizeSkillDescription(
+  description: string,
+  maxLength = DEFAULT_DESCRIPTION_MAX_LENGTH
+): string {
+  const normalized = description.replace(/\s+/g, " ").trim();
+  if (normalized.length <= maxLength) {
+    return normalized;
+  }
+
+  const minBreak = Math.floor(maxLength * 0.4);
+  const slice = normalized.slice(0, maxLength);
+
+  // Prefer breaking at a sentence boundary in the latter portion of the slice.
+  let sentenceEnd = -1;
+  for (let i = slice.length - 1; i >= minBreak; i -= 1) {
+    const ch = slice[i]!;
+    if (ch === "。" || ch === "！" || ch === "？") {
+      sentenceEnd = i + 1;
+      break;
+    }
+    if ((ch === "." || ch === "!" || ch === "?") && (i + 1 === slice.length || slice[i + 1] === " ")) {
+      sentenceEnd = i + 1;
+      break;
+    }
+  }
+  if (sentenceEnd !== -1) {
+    return `${slice.slice(0, sentenceEnd).trimEnd()} …`;
+  }
+
+  // Otherwise break at a clause or word boundary.
+  let clauseBreak = -1;
+  for (let i = slice.length - 1; i >= minBreak; i -= 1) {
+    const ch = slice[i]!;
+    if (ch === "；" || ch === ";" || ch === "，" || ch === "," || ch === "、" || ch === " ") {
+      clauseBreak = i;
+      break;
+    }
+  }
+  const rawCut = clauseBreak !== -1 ? slice.slice(0, clauseBreak) : slice.slice(0, maxLength - 1);
+  return `${rawCut.replace(/[,，、;；:：\s]+$/u, "")}…`;
+}
+
+export function listSkills(
+  paths: RuntimePaths,
+  options?: {
+    includeSelf?: boolean;
+    fullDescription?: boolean;
+    maxDescriptionLength?: number;
+  }
+): SkillMeta[] {
+  const config = loadRuntimeConfig(paths);
+  const all = discoverSkills(paths, config.skillSources);
+  const filtered = options?.includeSelf ? all : all.filter((s) => s.name !== SELF_SKILL_NAME);
+  if (options?.fullDescription !== false) {
+    return filtered;
+  }
+  const maxLen = options.maxDescriptionLength ?? DEFAULT_DESCRIPTION_MAX_LENGTH;
+  return filtered.map((skill) => ({
+    ...skill,
+    description: summarizeSkillDescription(skill.description, maxLen),
+  }));
+}
+
+export function readSkill(paths: RuntimePaths, name: string): { meta: SkillMeta; content: string } {
+  const meta = listSkills(paths, { includeSelf: true }).find((s) => s.name === name);
+  if (!meta) {
+    throw new ToolError("NOT_FOUND", `Skill "${name}" not found`, {
+      hint: "Run 'ani skill list' to see available skills.",
+    });
+  }
+  return { meta, content: readFileSync(meta.skillFile, "utf8") };
+}
+
 export class SkillManager {
   private readonly feedback: SkillFeedbackStore;
 
@@ -62,23 +137,16 @@ export class SkillManager {
     return removed;
   }
 
-  list(options?: { includeSelf?: boolean }): SkillMeta[] {
-    const config = loadRuntimeConfig(this.paths);
-    const all = discoverSkills(this.paths, config.skillSources);
-    if (options?.includeSelf) {
-      return all;
-    }
-    return all.filter((s) => s.name !== SELF_SKILL_NAME);
+  list(options?: {
+    includeSelf?: boolean;
+    fullDescription?: boolean;
+    maxDescriptionLength?: number;
+  }): SkillMeta[] {
+    return listSkills(this.paths, options);
   }
 
   read(name: string): { meta: SkillMeta; content: string } {
-    const meta = this.list({ includeSelf: true }).find((s) => s.name === name);
-    if (!meta) {
-      throw new ToolError("NOT_FOUND", `Skill "${name}" not found`, {
-        hint: "Run 'ani skill list' to see available skills.",
-      });
-    }
-    return { meta, content: readFileSync(meta.skillFile, "utf8") };
+    return readSkill(this.paths, name);
   }
 
   listCapabilities(): CapabilityDescriptor[] {

@@ -1,6 +1,7 @@
 export type ToolErrorCode =
   | "INVALID_INPUT"
   | "NOT_FOUND"
+  | "PERMISSION_DENIED"
   | "AUTH_MISSING"
   | "AUTH_FAILED"
   | "CONFIG_INVALID"

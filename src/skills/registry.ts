@@ -10,8 +10,31 @@ interface Frontmatter {
   tags?: string[];
 }
 
+function getFsErrorCode(err: unknown): string | undefined {
+  return typeof err === "object" && err !== null ? (err as { code?: string }).code : undefined;
+}
+
 function isEnoent(err: unknown): boolean {
-  return typeof err === "object" && err !== null && (err as { code?: string }).code === "ENOENT";
+  return getFsErrorCode(err) === "ENOENT";
+}
+
+function wrapFsPermissionError(err: unknown, targetPath: string): never {
+  const code = getFsErrorCode(err);
+  if (code === "EPERM" || code === "EACCES") {
+    throw new ToolError("PERMISSION_DENIED", `Permission denied accessing "${targetPath}" (${code})`, {
+      hint: `Check filesystem permissions or sandbox rules for "${targetPath}".`,
+      cause: err,
+    });
+  }
+  throw err;
+}
+
+function readSkillFile(skillFile: string): string {
+  try {
+    return readFileSync(skillFile, "utf8");
+  } catch (err) {
+    wrapFsPermissionError(err, skillFile);
+  }
 }
 
 export function parseSkillFrontmatter(markdown: string, sourceFile: string): Frontmatter {
@@ -51,7 +74,7 @@ function scanSkillDirectory(
 
   const directSkillFile = join(rootDir, "SKILL.md");
   if (existsSync(directSkillFile)) {
-    const content = readFileSync(directSkillFile, "utf8");
+    const content = readSkillFile(directSkillFile);
     const fm = parseSkillFrontmatter(content, directSkillFile);
     const name = fm.name || basename(rootDir);
     into.set(name, {
@@ -67,7 +90,14 @@ function scanSkillDirectory(
     return;
   }
 
-  for (const entry of readdirSync(rootDir)) {
+  let entries: string[];
+  try {
+    entries = readdirSync(rootDir);
+  } catch (err) {
+    wrapFsPermissionError(err, rootDir);
+  }
+
+  for (const entry of entries) {
     if (entry.startsWith(".") || entry === "node_modules") {
       continue;
     }
@@ -77,7 +107,7 @@ function scanSkillDirectory(
       stat = lstatSync(candidateDir);
     } catch (err) {
       if (isEnoent(err)) continue;
-      throw err;
+      wrapFsPermissionError(err, candidateDir);
     }
     if (!stat.isDirectory() && !stat.isSymbolicLink()) {
       continue;
@@ -86,7 +116,7 @@ function scanSkillDirectory(
     if (!existsSync(skillFile)) {
       continue;
     }
-    const content = readFileSync(skillFile, "utf8");
+    const content = readSkillFile(skillFile);
     const fm = parseSkillFrontmatter(content, skillFile);
     const name = fm.name || entry;
     into.set(name, {
